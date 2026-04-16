@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Typing Speed Test with Levels</title>
+
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: linear-gradient(to right, #667eea, #764ba2);
+    color: white;
+    text-align: center;
+    padding: 20px;
+}
+
+.container {
+    background: #1e1e2f;
+    padding: 20px;
+    border-radius: 10px;
+    width: 85%;
+    margin: auto;
+}
+
+#paragraph {
+    background: #2a2a40;
+    padding: 15px;
+    border-radius: 5px;
+    font-size: 18px;
+    margin-bottom: 15px;
+    text-align: left;
+    line-height: 1.6;
+}
+
+.correct { color: #00ff88; }
+.wrong { color: #ff4d4d; }
+
+textarea {
+    width: 95%;
+    height: 120px;
+    font-size: 16px;
+    padding: 10px;
+    border-radius: 5px;
+    border: none;
+    outline: none;
+}
+
+.stats {
+    display: flex;
+    justify-content: space-around;
+    margin-top: 15px;
+    font-size: 18px;
+}
+
+select, button {
+    padding: 8px 15px;
+    font-size: 16px;
+    border-radius: 5px;
+    border: none;
+    cursor: pointer;
+    margin: 10px;
+}
+
+button {
+    background: #00d4ff;
+}
+</style>
+</head>
+
+<body>
+
+<h1>⌨ Typing Speed Test Game</h1>
+
+<div class="container">
+
+<label>Select Level:</label>
+<select id="level" onchange="restartGame()">
+    <option value="easy">Easy</option>
+    <option value="medium">Medium</option>
+    <option value="hard">Hard</option>
+</select>
+
+<h3>Type the paragraph below 👇</h3>
+<div id="paragraph"></div>
+
+<textarea id="input" placeholder="Start typing here..."></textarea>
+
+<div class="stats">
+    <div>⏱ Time: <span id="time">0</span>s</div>
+    <div>⚡ WPM: <span id="wpm">0</span></div>
+    <div>🎯 Accuracy: <span id="accuracy">0</span>%</div>
+    <div>❌ Errors: <span id="errors">0</span></div>
+</div>
+
+<button onclick="restartGame()">Restart</button>
+</div>
+
+<script>
+/* ---------- PARAGRAPHS BY LEVEL ---------- */
+const paragraphs = {
+   easy: [
+"Typing is an important skill in today’s world. Many people use computers every day for study and work. Learning to type correctly helps save time and avoid mistakes. With regular practice, anyone can improve typing speed and accuracy.",
+
+"Using a computer becomes easier when typing skills are good. Students can complete assignments faster and professionals can work efficiently. Typing practice improves focus and confidence. Small improvements every day lead to better results.",
+
+"Good typing habits help reduce stress while working on a computer. Sitting correctly and using all fingers improves comfort. Practicing typing daily makes work smooth and enjoyable. Accuracy is more important than speed in the beginning.",
+
+"Computers are used in schools, offices, and homes. Typing helps people communicate quickly using emails and messages. Learning typing early saves time later in life. Regular practice builds strong typing skills.",
+
+"Typing tests help measure how fast and accurately a person types. Beginners should focus on correct keys and steady speed. With patience and effort, typing skills improve gradually over time."
+],
+medium: [
+"Typing speed and accuracy are essential skills in the modern digital world. Many jobs require employees to work on computers for long hours. Efficient typing allows people to complete tasks faster and with fewer mistakes. Regular practice improves confidence and productivity.",
+
+"Computer based typing tests are commonly used in job interviews and competitive examinations. These tests measure how quickly and accurately a candidate can type a given passage. Accuracy is often valued more than speed to ensure reliable output.",
+
+"Practicing typing daily helps develop muscle memory and finger coordination. Maintaining correct posture and using proper finger placement are important for long term improvement. Consistent effort leads to noticeable progress over time.",
+
+"Students who type efficiently can focus more on ideas rather than worrying about typing errors. Programmers, writers, and office workers benefit greatly from good typing skills. Typing tests help track improvement and motivate learners.",
+
+"Online typing games make learning enjoyable by adding challenges and scores. These games encourage regular practice and help users improve both speed and accuracy. Gamified learning keeps users engaged and motivated."
+],
+   hard: [
+"Typing speed and accuracy have become critical skills in today’s fast paced digital environment. Professionals working in technology, education, administration, and content creation rely heavily on efficient typing to meet deadlines. High accuracy ensures quality output, while speed improves overall productivity and performance.",
+
+"Computer based typing assessments evaluate a candidate’s ability to maintain speed, accuracy, and concentration under pressure. These tests simulate real world working conditions where errors can lead to serious consequences. Practicing under timed conditions helps improve mental focus and endurance.",
+
+"Professional typists maintain consistent rhythm, correct posture, and minimal hand movement even during extended typing sessions. Their ability to type accurately for long periods reflects strong discipline, coordination, and experience. Mastery of typing requires patience and continuous practice.",
+
+"In modern workplaces, typing efficiency directly impacts communication and workflow. Writing emails, preparing reports, and entering data all require precision and speed. Employees with strong typing skills are often more confident and productive in their roles.",
+
+"Typing is a lifelong skill that continues to provide value throughout a person’s career. Unlike tools that become outdated, typing remains universally relevant. Investing time in developing typing skills early results in long term benefits and improved professional performance."
+]
+};
+
+/* ---------- UNIQUE PARAGRAPH LOGIC ---------- */
+function getUniqueParagraph(level) {
+    let key = `typing_${level}`;
+    let index = localStorage.getItem(key + "_index");
+    let shuffled = JSON.parse(localStorage.getItem(key + "_list"));
+
+    if (!shuffled || index === null) {
+        shuffled = [...paragraphs[level]].sort(() => Math.random() - 0.5);
+        index = 0;
+    }
+
+    if (index >= shuffled.length) {
+        shuffled = [...paragraphs[level]].sort(() => Math.random() - 0.5);
+        index = 0;
+    }
+
+    localStorage.setItem(key + "_list", JSON.stringify(shuffled));
+    localStorage.setItem(key + "_index", parseInt(index) + 1);
+
+    return shuffled[index];
+}
+
+/* ---------- VARIABLES ---------- */
+let originalText = "";
+let startTime = null;
+let timer = null;
+let finished = false;
+
+const paragraphDiv = document.getElementById("paragraph");
+const input = document.getElementById("input");
+
+/* ---------- RENDER PARAGRAPH WITH HIGHLIGHT ---------- */
+function renderParagraph(typed) {
+    let html = "";
+    for (let i = 0; i < originalText.length; i++) {
+        if (i < typed.length) {
+            html += typed[i] === originalText[i]
+                ? `<span class="correct">${originalText[i]}</span>`
+                : `<span class="wrong">${originalText[i]}</span>`;
+        } else {
+            html += `<span>${originalText[i]}</span>`;
+        }
+    }
+    paragraphDiv.innerHTML = html;
+}
+
+/* ---------- INPUT HANDLING ---------- */
+input.addEventListener("input", () => {
+    if (!startTime) {
+        startTime = new Date().getTime();
+        startTimer();
+    }
+
+    renderParagraph(input.value);
+    calculateStats();
+
+    if (input.value.length === originalText.length && !finished) {
+        finished = true;
+        clearInterval(timer);
+    }
+});
+
+/* ---------- TIMER ---------- */
+function startTimer() {
+    timer = setInterval(() => {
+        let elapsed = Math.floor((Date.now() - startTime) / 1000);
+        document.getElementById("time").innerText = elapsed;
+    }, 1000);
+}
+
+/* ---------- STATS ---------- */
+function calculateStats() {
+    let typed = input.value;
+    let correct = 0, errors = 0;
+
+    for (let i = 0; i < typed.length; i++) {
+        typed[i] === originalText[i] ? correct++ : errors++;
+    }
+
+    let timeSpent = (Date.now() - startTime) / 60000;
+    let wpm = timeSpent > 0 ? ((typed.length / 5) / timeSpent).toFixed(1) : 0;
+    let accuracy = typed.length > 0 ? ((correct / typed.length) * 100).toFixed(1) : 0;
+
+    document.getElementById("wpm").innerText = wpm;
+    document.getElementById("accuracy").innerText = accuracy;
+    document.getElementById("errors").innerText = errors;
+}
+
+/* ---------- RESTART ---------- */
+function restartGame() {
+    clearInterval(timer);
+    startTime = null;
+    finished = false;
+    input.value = "";
+
+    document.getElementById("time").innerText = 0;
+    document.getElementById("wpm").innerText = 0;
+    document.getElementById("accuracy").innerText = 0;
+    document.getElementById("errors").innerText = 0;
+
+    let level = document.getElementById("level").value;
+    originalText = getUniqueParagraph(level);
+    renderParagraph("");
+}
+
+/* ---------- INITIAL LOAD ---------- */
+restartGame();
+</script>
+
+</body>
+</html>
